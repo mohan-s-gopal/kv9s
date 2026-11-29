@@ -2,6 +2,13 @@ module github.com/mohan-s-gopal/kv9s
 
 go 1.21
 
+// Releases before v0.4.0 were published under the old name and declare
+// "module redis-cli-dashboard" or "module .../redis-valkey-tui", so
+// "go install ...@latest" cannot use them. Hide them from @latest.
+retract (
+	[v0.1.0, v0.3.1] // Pre-rename releases: module path does not match kv9s.
+)
+
 require (
 	github.com/dustin/go-humanize v1.0.1
 	github.com/gdamore/tcell/v2 v2.7.1
