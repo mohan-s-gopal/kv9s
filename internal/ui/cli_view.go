@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fmt"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/redis"
+	"github.com/mohan-s-gopal/kv9s/internal/redis"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"

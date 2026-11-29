@@ -4,21 +4,38 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
 
 	"github.com/redis/go-redis/v9"
 )
 
 // Client wraps the Redis client with additional functionality
 type Client struct {
-	rdb *redis.Client
-	ctx context.Context
+	rdb      *redis.Client
+	ctx      context.Context
+	readOnly atomic.Bool
+}
+
+// ErrReadOnly is returned when a write is attempted in read-only mode.
+var ErrReadOnly = errors.New("read-only mode is on (press m to switch to read-write)")
+
+// SetReadOnly turns read-only mode on or off. In read-only mode every write
+// helper and any non-read command sent through ExecuteCommand is rejected.
+func (c *Client) SetReadOnly(v bool) {
+	c.readOnly.Store(v)
+}
+
+// ReadOnly reports whether read-only mode is on.
+func (c *Client) ReadOnly() bool {
+	return c.readOnly.Load()
 }
 
 // New creates a new Redis client
@@ -85,11 +102,16 @@ func (c *Client) Type(key string) (string, error) {
 	return c.rdb.Type(c.ctx, key).Result()
 }
 
-// TTL returns the TTL of a key in seconds
+// TTL returns the TTL of a key in seconds, -1 if it has no expiry, or -2 if
+// the key does not exist (the same values as the TTL command).
 func (c *Client) TTL(key string) (int64, error) {
 	duration, err := c.rdb.TTL(c.ctx, key).Result()
 	if err != nil {
 		return -1, err
+	}
+	if duration < 0 {
+		// go-redis reports the -1/-2 sentinels as raw nanosecond counts
+		return int64(duration), nil
 	}
 	return int64(duration.Seconds()), nil
 }
@@ -117,24 +139,24 @@ func (c *Client) GetKeys(pattern string) ([]string, error) {
 
 	var keys []string
 	var cursor uint64
-	
+
 	// Use SCAN instead of KEYS for better performance and cluster compatibility
 	for {
 		var scanKeys []string
 		var err error
-		
+
 		scanKeys, cursor, err = c.rdb.Scan(c.ctx, cursor, pattern, 100).Result()
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan keys: %w", err)
 		}
-		
+
 		keys = append(keys, scanKeys...)
-		
+
 		// Break when cursor returns to 0 (full scan complete)
 		if cursor == 0 {
 			break
 		}
-		
+
 		// Safety check to prevent infinite loops
 		if len(keys) > 10000 {
 			break
@@ -230,17 +252,31 @@ func (c *Client) GetValue(key string) (string, error) {
 }
 
 // SetValue sets the value of a key
+// The key's existing TTL is preserved.
 func (c *Client) SetValue(key, value string) error {
-	return c.rdb.Set(c.ctx, key, value, 0).Err()
+	if c.ReadOnly() {
+		return ErrReadOnly
+	}
+	return c.rdb.SetArgs(c.ctx, key, value, redis.SetArgs{KeepTTL: true}).Err()
 }
 
 // DeleteKey deletes a key
 func (c *Client) DeleteKey(key string) error {
+	if c.ReadOnly() {
+		return ErrReadOnly
+	}
 	return c.rdb.Del(c.ctx, key).Err()
 }
 
-// SetTTL sets the TTL for a key
+// SetTTL sets the TTL for a key. A ttl of zero or less removes the expiry so
+// the key persists.
 func (c *Client) SetTTL(key string, ttl time.Duration) error {
+	if c.ReadOnly() {
+		return ErrReadOnly
+	}
+	if ttl <= 0 {
+		return c.rdb.Persist(c.ctx, key).Err()
+	}
 	return c.rdb.Expire(c.ctx, key, ttl).Err()
 }
 
@@ -271,6 +307,15 @@ func (c *Client) GetInfo() (map[string]string, error) {
 
 // ExecuteCommand executes a Redis command
 func (c *Client) ExecuteCommand(cmd string, args ...interface{}) (interface{}, error) {
+	if c.ReadOnly() {
+		strArgs := make([]string, len(args))
+		for i, a := range args {
+			strArgs[i] = fmt.Sprint(a)
+		}
+		if !IsReadOnlyCommand(cmd, strArgs) {
+			return nil, fmt.Errorf("%s blocked: %w", strings.ToUpper(cmd), ErrReadOnly)
+		}
+	}
 	cmdArgs := append([]interface{}{cmd}, args...)
 	return c.rdb.Do(c.ctx, cmdArgs...).Result()
 }
@@ -414,12 +459,12 @@ func (c *Client) ClusterNodes() (string, error) {
 
 // CommandStat represents statistics for a single Redis command
 type CommandStat struct {
-	Command        string
-	Calls          int64
-	TotalDuration  float64 // in milliseconds
+	Command         string
+	Calls           int64
+	TotalDuration   float64 // in milliseconds
 	DurationPerCall float64 // in milliseconds
-	RejectedCalls  int64
-	FailedCalls    int64
+	RejectedCalls   int64
+	FailedCalls     int64
 }
 
 // GetCommandStats returns command statistics from Redis INFO commandstats
@@ -458,7 +503,7 @@ func (c *Client) GetCommandStats() ([]CommandStat, error) {
 			}
 
 			key, value := kv[0], kv[1]
-			
+
 			switch key {
 			case "calls":
 				if val, err := strconv.ParseInt(value, 10, 64); err == nil {
@@ -493,8 +538,8 @@ func (c *Client) GetCommandStats() ([]CommandStat, error) {
 type ClientInfo struct {
 	ID            string
 	Address       string
-	Age           int64  // Connection age in seconds
-	Idle          int64  // Idle time in seconds
+	Age           int64 // Connection age in seconds
+	Idle          int64 // Idle time in seconds
 	LastCommand   string
 	DB            int
 	Name          string
@@ -518,7 +563,7 @@ func (c *Client) GetClientList() ([]ClientInfo, error) {
 		}
 
 		client := ClientInfo{}
-		
+
 		// Parse client info line with key=value pairs
 		pairs := strings.Split(line, " ")
 		for _, pair := range pairs {
@@ -528,7 +573,7 @@ func (c *Client) GetClientList() ([]ClientInfo, error) {
 			}
 
 			key, value := kv[0], kv[1]
-			
+
 			switch key {
 			case "id":
 				client.ID = value

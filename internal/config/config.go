@@ -11,6 +11,8 @@ import (
 type Config struct {
 	Redis RedisConfig `json:"redis"`
 	UI    UIConfig    `json:"ui"`
+	// ReadOnly blocks edits, deletes, TTL changes and write commands.
+	ReadOnly bool `json:"read_only"`
 }
 
 // RedisConfig holds Redis connection configuration
@@ -76,7 +78,16 @@ func Load() (*Config, error) {
 
 	configPath := getConfigPath()
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		return cfg, nil
+		// Projects renamed from redis-valkey-tui: keep reading the old file until
+		// the user saves, which writes to the new location.
+		legacy := legacyConfigPath()
+		if legacy == "" {
+			return cfg, nil
+		}
+		if _, err := os.Stat(legacy); err != nil {
+			return cfg, nil
+		}
+		configPath = legacy
 	}
 
 	data, err := os.ReadFile(configPath)
@@ -112,10 +123,19 @@ func (c *Config) Save() error {
 	return nil
 }
 
+// legacyConfigPath returns the pre-rename config location, or "" if unknown.
+func legacyConfigPath() string {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(homeDir, ".redis-valkey-tui", "config.json")
+}
+
 func getConfigPath() string {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return "./config.json"
 	}
-	return filepath.Join(homeDir, ".redis-valkey-tui", "config.json")
+	return filepath.Join(homeDir, ".kv9s", "config.json")
 }

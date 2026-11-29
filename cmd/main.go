@@ -6,9 +6,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/ui"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
+	"github.com/mohan-s-gopal/kv9s/internal/ui"
 )
 
 // Version information
@@ -25,6 +25,7 @@ func Main() {
 		port     = flag.Int("port", 0, "Redis port")
 		password = flag.String("password", "", "Redis password")
 		db       = flag.Int("db", -1, "Redis database number")
+		readOnly = flag.Bool("readonly", false, "Start in read-only mode (blocks edits, deletes and write commands)")
 		verbose  = flag.Int("v", 0, "Verbosity level (0=ERROR, 1=WARN, 2=INFO, 3=DEBUG, 4=TRACE)")
 		console  = flag.Bool("console", false, "Enable console logging (logs will appear in stderr)")
 		help     = flag.Bool("help", false, "Show help")
@@ -65,7 +66,7 @@ func Main() {
 	}
 	defer logger.Close()
 
-	logger.Info("Starting redis-valkey-tui...")
+	logger.Info("Starting kv9s...")
 	logger.Debugf("Verbosity level: %d, Console output: %t", *verbose, *console)
 
 	// Load configuration
@@ -88,6 +89,10 @@ func Main() {
 		cfg.Redis.DB = *db
 	}
 
+	if *readOnly {
+		cfg.ReadOnly = true
+	}
+
 	// Create and run the application
 	app := ui.NewApp(cfg)
 	if err := app.Run(); err != nil {
@@ -96,15 +101,15 @@ func Main() {
 }
 
 func showVersion() {
-	fmt.Printf("redis-valkey-tui version %s\n", Version)
+	fmt.Printf("kv9s version %s\n", Version)
 	fmt.Printf("Build time: %s\n", BuildTime)
 	fmt.Printf("Git commit: %s\n", GitCommit)
 }
 
 func showHelp() {
-	fmt.Print(`redis-valkey-tui - A k9s-inspired TUI client for Redis/Valkey
+	fmt.Print(`kv9s - A k9s-inspired TUI client for Redis/Valkey
 
-Usage: redis-valkey-tui [options]
+Usage: kv9s [options]
 
 Options:
   -host string
@@ -115,8 +120,11 @@ Options:
         Redis password
   -db int
         Redis database number (default: 0)
+  -readonly
+        Start in read-only mode: no edits, deletes, TTL changes or write commands.
+        Press m inside the app to switch modes.
   -v int
-        Verbosity level: 0=ERROR, 1=WARN, 2=INFO, 3=DEBUG, 4=TRACE (default: 2)
+        Verbosity level: 0=ERROR, 1=WARN, 2=INFO, 3=DEBUG, 4=TRACE (default: 0)
   -console
         Enable console logging (logs will also appear in stderr)
   -help
@@ -125,27 +133,26 @@ Options:
         Show version information
 
 Logging:
-  By default, logs are written to ~/.redis-valkey-tui/logs/app.log
+  By default, logs are written to ~/.kv9s/logs/app.log
   Use -v 3 or -v 4 for detailed debugging information
   Use -console to see logs in terminal while app is running
 
 Navigation:
   1-6         Switch to different views (1=Keys, 2=Info, 3=Monitor, 4=CLI, 5=Config, 6=Help)
   
-  /           Filter/search
-  Ctrl+R      Refresh
+  Ctrl+R      Refresh current view
   Ctrl+C      Quit
   ?           Show help
-  ESC         Back/Cancel
+  ESC         Back to Keys view
 
 Key Bindings (Keys view):
-  c           Execute command
   /           Filter keys
-  r           Refresh keys
+  r           Reload keys
   Enter       View key details
-  
+
 Key Bindings (Monitor view):
   s           Start/stop monitoring
+  d           Cycle refresh rate
   c           Clear screen
   r           Refresh
   
@@ -155,14 +162,14 @@ Key Bindings (CLI view):
   Ctrl+L      Clear screen
 
 Examples:
-  redis-valkey-tui                                      # Connect to localhost:6379 with INFO logging
-  redis-valkey-tui -v 4 -console                       # Run with TRACE logging to console
-  redis-valkey-tui -host redis.example.com -port 6380  # Connect to remote server
-  redis-valkey-tui -password mypassword -db 1 -v 3     # Connect with auth, DB selection, and DEBUG logging
-  redis-valkey-tui --version                           # Show version information
+  kv9s                                      # Connect to localhost:6379
+  kv9s -v 4 -console                       # Run with TRACE logging to console
+  kv9s -host redis.example.com -port 6380  # Connect to remote server
+  kv9s -password mypassword -db 1 -v 3     # Connect with auth, DB selection, and DEBUG logging
+  kv9s -version                            # Show version information
 
-For debugging issues, use: redis-valkey-tui -v 4 -console
+For debugging issues, use: kv9s -v 4 -console
 
-For more information, visit: https://github.com/mohan-s-gopal/redis-valkey-tui
+For more information, visit: https://github.com/mohan-s-gopal/kv9s
 `)
 }

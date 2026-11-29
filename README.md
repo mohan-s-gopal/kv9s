@@ -1,141 +1,111 @@
-# redis-valkey-tui
+# kv9s
 
-[![Go Report Card](https://goreportcard.com/badge/github.com/mohan-s-gopal/redis-valkey-tui)](https://goreportcard.com/report/github.com/mohan-s-gopal/redis-valkey-tui)
-[![Release](https://img.shields.io/github/release/mohan-s-gopal/redis-valkey-tui.svg)](https://github.com/mohan-s-gopal/redis-valkey-tui/releases)
+[![Go Report Card](https://goreportcard.com/badge/github.com/mohan-s-gopal/kv9s)](https://goreportcard.com/report/github.com/mohan-s-gopal/kv9s)
+[![Release](https://img.shields.io/github/release/mohan-s-gopal/kv9s.svg)](https://github.com/mohan-s-gopal/kv9s/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A powerful, k9s-inspired Terminal User Interface (TUI) Redis/Valkey client built with Go. Provides an intuitive, keyboard-driven interface for Redis database management with real-time monitoring, advanced key management, and built-in CLI functionality.
+**kv9s** is a k9s-style terminal UI for **Redis** and **Valkey** ("kv" for key-value). Browse keys, watch live server metrics and run commands from one keyboard-driven screen. It ships as a single static binary with no runtime dependencies.
 
-<!-- Demo GIF - replace with actual recording -->
-![Redis CLI Dashboard Demo](assets/demo2.png)
+![kv9s demo](assets/demo2.png)
 
-## 🌟 Features
+> **Renamed from `redis-valkey-tui`.** The binary is now `kv9s` and the config lives in `~/.kv9s/`. An existing `~/.redis-valkey-tui/config.json` is still read until you save a new config. To migrate manually: `mkdir -p ~/.kv9s && cp ~/.redis-valkey-tui/config.json ~/.kv9s/`.
 
-### 🎯 Multi-View Navigation
-- **Keys View**: Advanced key browsing with filtering, type display, and TTL management
-- **Info View**: Comprehensive Redis server information and statistics
-- **Monitor View**: Real-time metrics with client connections, command statistics, slow queries, and cluster nodes
-- **CLI View**: Integrated Redis CLI with command history and scrollable output
-- **Config View**: Runtime configuration management
-- **Help View**: Interactive help and keyboard shortcuts
+## Why use it
 
-### 🔧 Advanced Key Management
-- Smart key filtering and searching
-- Multiple data type support (String, Hash, List, Set, ZSet, etc.)
-- Batch operations and key expiration management
-- Memory usage and TTL information display
+- **Works with Redis and Valkey.** It uses the standard Redis protocol, including TLS and cluster info.
+- **One binary.** Download it and run it. There is nothing to install on the server.
+- **Read-write or read-only.** Edit values, delete keys and change TTLs, or start with `-readonly` to look without touching anything.
+- **Safe key browsing.** Keys are listed with `SCAN`, never `KEYS`.
+- **Fast navigation.** Press `1`-`6` to switch views, and `/` to filter keys as you type.
 
-### 📊 Real-time Monitoring
-- **Client Connections**: Active clients, total connections, rejected connections
-- **Memory Usage**: Used memory and RSS with human-readable formatting
-- **Command Statistics**: Total commands, operations per second, hit/miss rates
-- **Slow Query Log**: Monitor slow-running operations
-- **Cluster Nodes**: Detailed node information in table format for cluster setups
+## Features
 
-### 💻 Integrated CLI
-- Full Redis command support with syntax highlighting
-- Command history with up/down arrow navigation
-- Scrollable output with Page Up/Down support
-- Tab to switch focus between input and output areas
+| View | Key | What it does |
+|------|-----|--------------|
+| **Keys** | `1` | Browse keys, filter as you type, see type, TTL and memory use, inspect values (string, list, set, hash, zset), and edit, delete or set TTLs |
+| **Info** | `2` | Server information and statistics |
+| **Monitor** | `3` | Live metrics: clients, memory, ops/sec, hit/miss rate, command stats, slow log, cluster nodes |
+| **CLI** | `4` | Run Redis/Valkey commands with history and scrollable output |
+| **Config** | `5` | View, save, or reset the active configuration |
+| **Help** | `6` | Keyboard shortcuts |
 
-### ⚙️ Configuration Management
-- **TLS/SSL Support**: Secure connections with certificate authentication
-- JSON-based configuration with environment variable support
-- Runtime configuration updates
-- Connection pooling and timeout management
+Other features:
+- TLS/SSL with client certificates and a custom CA
+- Read-only mode that also blocks write commands in the CLI view
+- JSON config file, with command-line flags that override it
+- Leveled logging to `~/.kv9s/logs/app.log`
 
-### 🎨 User Experience
+## Quick start
 
-## 🚀 Quick Start
+### Install
 
-### Installation
-
-#### Option 1: Download Pre-built Binaries (Recommended)
-```bash
-# Linux (x86_64)
-curl -L https://github.com/mohan-s-gopal/redis-valkey-tui/releases/latest/download/redis-valkey-tui_Linux_x86_64.tar.gz | tar xz
-sudo mv redis-valkey-tui /usr/local/bin/
-
-# Linux (ARM64)
-curl -L https://github.com/mohan-s-gopal/redis-valkey-tui/releases/latest/download/redis-valkey-tui_Linux_arm64.tar.gz | tar xz
-sudo mv redis-valkey-tui /usr/local/bin/
-
-# macOS (Intel)
-curl -L https://github.com/mohan-s-gopal/redis-valkey-tui/releases/latest/download/redis-valkey-tui_Darwin_x86_64.tar.gz | tar xz
-sudo mv redis-valkey-tui /usr/local/bin/
-
-# macOS (Apple Silicon)
-curl -L https://github.com/mohan-s-gopal/redis-valkey-tui/releases/latest/download/redis-valkey-tui_Darwin_arm64.tar.gz | tar xz
-sudo mv redis-valkey-tui /usr/local/bin/
-
-# Windows (PowerShell)
-Invoke-WebRequest -Uri "https://github.com/mohan-s-gopal/redis-valkey-tui/releases/latest/download/redis-valkey-tui_Windows_x86_64.zip" -OutFile "redis-valkey-tui.zip"
-Expand-Archive -Path "redis-valkey-tui.zip" -DestinationPath "."
-# Add to PATH or move to desired location
-```
-
-#### Option 2: Install via Go
-```bash
-go install github.com/mohan-s-gopal/redis-valkey-tui@latest
-```
-
-#### Option 3: Build from Source
-```bash
-git clone https://github.com/mohan-s-gopal/redis-valkey-tui.git
-cd redis-valkey-tui
-go build -o redis-valkey-tui ./cmd
-```
-
-### Verify Installation
+**Download a binary** from the [releases page](https://github.com/mohan-s-gopal/kv9s/releases/latest). Archives are named `kv9s_<OS>_<arch>`, for example `kv9s_Darwin_arm64.tar.gz`. Windows builds are `.zip`.
 
 ```bash
-# Check version
-redis-valkey-tui -version
-
-# Test connection to local Redis
-redis-valkey-tui
-
-# Should display the TUI interface if Redis is running on localhost:6379
+# Example: macOS (Apple Silicon)
+curl -L https://github.com/mohan-s-gopal/kv9s/releases/latest/download/kv9s_Darwin_arm64.tar.gz | tar xz
+sudo mv kv9s /usr/local/bin/
 ```
 
-### Running
+Other platforms use the same URL pattern: `Linux_x86_64`, `Linux_arm64`, `Darwin_x86_64`, `Darwin_arm64`, and `Windows_x86_64` (a `.zip`).
+
+**With Go 1.21+:**
 
 ```bash
-# Start with default settings (localhost:6379)
-./redis-valkey-tui
-
-# Connect to specific Redis instance
-./redis-valkey-tui -host redis.example.com -port 6380 -db 1
-
-# Enable debug logging
-./redis-valkey-tui -v 2
+go install github.com/mohan-s-gopal/kv9s@latest
 ```
 
-## 📋 Command Line Options
+**From source:**
 
-```
-Usage: redis-valkey-tui [OPTIONS]
-
-Connection Options:
-  -host string        Redis host (default "localhost")
-  -port int           Redis port (default 6379)
-  -password string    Redis password
-  -db int             Redis database number (default 0)
-
-Application Options:
-  -config string     Config file path (default "~/.redis-valkey-tui/config.yaml")
-  -v int             Verbosity level 0-4 (default 0)
-  -version           Show version information
-
-Examples:
-  redis-valkey-tui                                    # Connect to localhost:6379
-  redis-valkey-tui -host prod.redis.com -port 6380    # Connect to remote Redis
-  redis-valkey-tui -db 2 -v 2                         # Use database 2 with debug logging
+```bash
+git clone https://github.com/mohan-s-gopal/kv9s.git
+cd kv9s
+make build          # or: go build -o kv9s .
+./kv9s
 ```
 
-### Configuration
+**With Docker:**
 
-Create `~/.redis-valkey-tui/config.json`:
+```bash
+docker build -t kv9s .
+# Reach a Redis/Valkey on the host (macOS/Windows):
+docker run -it --rm kv9s ./kv9s -host host.docker.internal
+```
+
+### Run
+
+```bash
+kv9s                                          # localhost:6379
+kv9s -host redis.example.com -port 6380 -db 1
+kv9s -readonly                                # look, don't touch (good for production)
+kv9s -v 3 -console                            # debug logging to stderr
+kv9s -version
+```
+
+No Redis handy? Start a throwaway Valkey with `docker run --rm -p 6379:6379 valkey/valkey`.
+
+## Command-line options
+
+```
+Connection:
+  -host string      Redis/Valkey host (default from config, else "localhost")
+  -port int         Port (default from config, else 6379)
+  -password string  Password
+  -db int           Database number (default from config, else 0)
+
+Application:
+  -readonly         Start in read-only mode (see below)
+  -v int            Log verbosity 0-4: ERROR, WARN, INFO, DEBUG, TRACE (default 0)
+  -console          Also write logs to stderr
+  -version          Show version information
+  -help             Show help
+```
+
+Flags override values from the config file.
+
+## Configuration
+
+The config file is `~/.kv9s/config.json`. If the file does not exist, the defaults below are used. [`config.example.json`](config.example.json) is a ready-to-copy starting point.
 
 ```json
 {
@@ -160,13 +130,30 @@ Create `~/.redis-valkey-tui/config.json`:
     "max_keys": 1000,
     "show_memory": true,
     "show_ttl": true
-  }
+  },
+  "read_only": false
 }
 ```
 
-### TLS/SSL Configuration
+> **Credentials:** avoid committing a config file that contains a password. The `-password` flag can show up in shell history and process listings, so prefer a config file with `chmod 600`.
 
-For secure Redis connections, enable TLS in your configuration:
+## Read-write and read-only mode
+
+The header shows the current mode: a green **READ-WRITE** or a yellow **READ-ONLY** badge.
+
+| | Read-write (default) | Read-only |
+|---|---|---|
+| Browse keys, Info, Monitor | yes | yes |
+| Edit, delete, set TTL in the Keys view | yes | blocked |
+| CLI view | any command | only known read commands (`GET`, `HGETALL`, `SCAN`, `INFO`, `CONFIG GET`, ...) |
+
+- Start read-only with `-readonly` or `"read_only": true` in the config file.
+- Press `m` at any time to switch. Going to read-only is immediate. Going to read-write asks for confirmation.
+- Read-only is enforced in the client, so it covers the Keys view and the CLI view. Unknown commands are blocked, not allowed.
+- This is a guard against slips, not a security boundary. Use a Redis ACL user with read-only permissions if you need a hard guarantee.
+- Editing a string keeps its TTL. Setting a TTL of `0` removes the expiry.
+
+### TLS
 
 ```json
 {
@@ -176,7 +163,7 @@ For secure Redis connections, enable TLS in your configuration:
     "tls": {
       "enabled": true,
       "cert_file": "/path/to/client.crt",
-      "key_file": "/path/to/client.key", 
+      "key_file": "/path/to/client.key",
       "ca_file": "/path/to/ca.crt",
       "insecure_skip_verify": false
     }
@@ -184,121 +171,98 @@ For secure Redis connections, enable TLS in your configuration:
 }
 ```
 
-**TLS Options:**
-- `enabled`: Enable/disable TLS connection
-- `cert_file`: Path to client certificate file (optional)
-- `key_file`: Path to client private key file (optional)
-- `ca_file`: Path to CA certificate file (optional)
-- `insecure_skip_verify`: Skip certificate verification (not recommended for production)
+`cert_file`, `key_file` and `ca_file` are optional. Use `insecure_skip_verify` only for testing.
 
-## 🎮 Navigation & Controls
+## Keyboard shortcuts
 
-### Global Navigation
+### Global
 | Key | Action |
 |-----|--------|
-| `1` | Switch to Keys view (main screen) |
-| `2` | Switch to Info view |
-| `3` | Switch to Monitor view |
-| `4` | Switch to CLI view |
-| `5` | Switch to Config view |
-| `6` | Switch to Help view |
-| `ESC` | Return to main screen (Keys view) |
-| `?` | Show help modal |
-| `Ctrl+C` | Quit application |
+| `1`-`6` | Switch view (Keys, Info, Monitor, CLI, Config, Help) |
+| `ESC` | Back to Keys view |
+| `m` | Toggle read-only / read-write mode |
+| `?` | Help modal |
 | `Ctrl+R` | Refresh current view |
+| `Ctrl+C` | Quit |
 
-### Keys View
+Number keys and `m` work only when no input box has focus.
+
+### Keys view
 | Key | Action |
 |-----|--------|
-| `↑/↓` | Navigate keys |
+| `↑/↓` | Move through keys (details update as you move) |
 | `Enter` | View key details |
-| `/` | Focus filter input |
-| `r` | Refresh key list |
-| `d` | Delete selected key |
-| `e` | Edit selected key |
-| `t` | Set/modify TTL |
-| `Mouse Click` | Select key (mouse interaction enabled) |
+| `/` | Focus the filter box (filters as you type) |
+| `Tab` | Cycle focus |
+| `r` | Reload keys |
+| `e` | Edit the selected string value (read-write mode) |
+| `d` | Delete the selected key, with confirmation (read-write mode) |
+| `t` | Set or remove the TTL (read-write mode) |
+| `Ctrl+L` | Clear filter (in the filter box) |
+| `Ctrl+C` | Clear filter and return to the table (in the filter box) |
+| `ESC` | Return to the table |
 
-**Filter Controls:**
-- `Ctrl+L` - Clear filter input
-- `Ctrl+C` - Clear filter and return to table
-- `ESC` - Return to table without clearing filter
-- **Mouse clicks** work properly on filtered results to select keys
-- **Arrow key navigation** works correctly after filtering
+### Info view
+| Key | Action |
+|-----|--------|
+| `r` | Refresh |
 
-### CLI View
+### Monitor view
+| Key | Action |
+|-----|--------|
+| `s` | Start/stop live monitoring |
+| `d` | Cycle refresh rate |
+| `c` | Clear screen |
+| `r` | Refresh metrics |
+| `↑/↓` | Scroll |
+
+### CLI view
 | Key | Action |
 |-----|--------|
 | `Enter` | Execute command |
-| `↑/↓` | Navigate command history (when input focused) / Scroll output (when output focused) |
+| `↑/↓` | Command history (input focused) or scroll (output focused) |
 | `Tab` | Switch focus between input and output |
-| `Ctrl+L` | Clear output screen |
-| `PgUp/PgDn` | Scroll output by 10 lines (when output has focus) |
-| `Home/End` | Jump to beginning/end of output (when output has focus) |
-| `Mouse Scroll` | Scroll output with mouse wheel |
+| `Ctrl+L` | Clear output |
+| `PgUp/PgDn`, `Home/End` | Scroll output (output focused) |
 
-**Focus Management:**
-- **Input field** is focused by default for command entry
-- **Arrow keys** navigate command history only when input is focused
-- Press `Tab` to switch focus to output area for scrolling
-- **Arrow keys** scroll output line by line when output is focused
-- **Page Up/Down, Home/End** work for navigation when output is focused
-- Mouse scrolling works in output area regardless of focus
+> In read-write mode the CLI view sends whatever you type to the server, including destructive commands like `FLUSHALL`. Use `-readonly` when connected to production.
 
-### Monitor View
+### Config view
 | Key | Action |
 |-----|--------|
-| `s` | Start/stop real-time monitoring |
-| `c` | Clear screen |
-| `r` | Refresh metrics |
-| `↑/↓` | Scroll through metrics (when monitoring stopped) |
+| `s` | Save configuration to `~/.kv9s/config.json` |
+| `r` | Reset to defaults |
 
-**Monitor Features:**
-- Real-time client connection tracking
-- Command statistics with hit/miss rates
-- Slow query log monitoring
-- Cluster nodes table with role and status
-- Memory usage with human-readable formatting
+## Current limitations
 
-**Important Notes:**
-- Number keys (1-6) work as navigation shortcuts only when not typing in input fields
-- Filter inputs correctly handle numbers without triggering view switches
-- CLI output scrolling works properly when output area has focus (use Tab to switch focus)
-- Mouse interaction is enabled for key selection in Keys view, including filtered results
-- Filter input can be cleared quickly with Ctrl+L or Ctrl+C shortcuts
-- Arrow key navigation works correctly in filtered key lists
+- Editing supports string values only. For hashes, lists, sets and sorted sets use the CLI view.
+- Pub/Sub is not browsable yet. The Info view only shows the channel and pattern counts.
+- Key listing is capped at 1,000 keys.
+- `SCAN` runs against the connected node only, so cluster mode doesn't list keys from every node.
+- Stream and other non-basic types are not displayed.
+- The `theme`, `refresh_interval`, `max_keys`, `show_memory` and `show_ttl` settings are shown in the Config view but don't change behavior yet.
 
+## Development
 
+Requires Go 1.21 or later.
 
-## 🔧 Development
-
-### Prerequisites
-- Go 1.19 or later
-- Redis/Valkey server for testing
-- Terminal with color support
-
-### Building from Source
 ```bash
-git clone https://github.com/mohan-s-gopal/redis-valkey-tui.git
-cd redis-valkey-tui
-go mod tidy
-go build -o redis-valkey-tui ./cmd
+make build     # build ./kv9s with version info
+make run       # go run .
+make test      # run tests
+make fmt       # go fmt ./...
 ```
 
-### Running Tests
-```bash
-# Run all tests
-go test ./...
+Some tests need a Redis/Valkey server. They use `localhost:6379` (database 15 for the client tests), or the address in `REDIS_TEST_ADDR`, and skip when none is reachable.
 
-# Run with coverage
-go test -v -cover ./...
+More detail is in [docs/USAGE.md](docs/USAGE.md) and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
-# Run specific test
-go test -v ./internal/redis
-```
+### Contributing
+1. Fork the repository and create a feature branch.
+2. Make your change and add tests where you can.
+3. Run `make fmt test`.
+4. Open a pull request describing the change.
 
-### Development Workflow
-1. Make changes to source code
-2. Run tests to ensure functionality
-3. Build and test the application
-4. Submit pull request with description
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -8,6 +8,8 @@
 
 version: 1
 
+project_name: kv9s
+
 before:
   hooks:
     # You may remove this if you don't use go modules.
@@ -25,7 +27,7 @@ builds:
     main: ./main.go
     goarch: [amd64, arm64]
     ldflags:
-      - -s -w -X main.version={{.Version}}
+      - -s -w -X github.com/mohan-s-gopal/kv9s/cmd.Version={{.Version}} -X github.com/mohan-s-gopal/kv9s/cmd.GitCommit={{.ShortCommit}} -X github.com/mohan-s-gopal/kv9s/cmd.BuildTime={{.Date}}
 
 archives:
   - format: tar.gz
@@ -52,7 +54,7 @@ changelog:
 release:
   github:
       owner: mohan-s-gopal
-      name: redis-valkey-tui
+      name: kv9s
   draft: false
   prerelease: false
   footer: >-

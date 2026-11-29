@@ -2,6 +2,7 @@ package logger
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -20,10 +21,12 @@ const (
 )
 
 var (
-	logFile       *os.File
-	Logger        *log.Logger
-	currentLevel  LogLevel = INFO
-	enableConsole bool     = false
+	logFile *os.File
+	// Logger defaults to a discarding logger so callers never hit a nil pointer
+	// when Init has not run or the log file cannot be created.
+	Logger        *log.Logger = log.New(io.Discard, "", 0)
+	currentLevel  LogLevel    = INFO
+	enableConsole bool        = false
 )
 
 // Init initializes the logger with optional verbosity level
@@ -42,7 +45,7 @@ func InitWithLevel(level LogLevel, console bool) error {
 		return fmt.Errorf("failed to get home directory: %w", err)
 	}
 
-	logDir := filepath.Join(home, ".redis-valkey-tui", "logs")
+	logDir := filepath.Join(home, ".kv9s", "logs")
 	if err := os.MkdirAll(logDir, 0755); err != nil {
 		return fmt.Errorf("failed to create log directory: %w", err)
 	}

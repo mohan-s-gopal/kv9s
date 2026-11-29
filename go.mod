@@ -1,4 +1,4 @@
-module github.com/mohan-s-gopal/redis-valkey-tui
+module github.com/mohan-s-gopal/kv9s
 
 go 1.21
 

@@ -31,8 +31,12 @@ go.work.sum
 # .idea/
 # .vscode/
 
-redis-valkey-tui
+/kv9s
 redis-cli-dashboard
+/redis-valkey-tui
 test_*.go
 # Added by goreleaser init:
 dist/
+
+# Local config (may contain credentials)
+/config.json

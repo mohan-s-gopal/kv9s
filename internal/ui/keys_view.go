@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/redis"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
+	"github.com/mohan-s-gopal/kv9s/internal/redis"
 
 	"github.com/dustin/go-humanize"
 	"github.com/gdamore/tcell/v2"
@@ -38,7 +38,15 @@ type KeysView struct {
 
 	// Layout
 	filterVisible bool
+
+	// Pages is where edit/delete/TTL dialogs are shown
+	pages *tview.Pages
+
+	// onRedraw asks the app to repaint after the key list changed off the UI goroutine
+	onRedraw func()
 }
+
+const keysModalPage = "keys-modal"
 
 // NewKeysView creates a new keys view
 func NewKeysView(redisClient *redis.Client, cfg *config.Config) *KeysView {
@@ -187,6 +195,15 @@ func (v *KeysView) setupUI() {
 					// Focus on filter (like vim search)
 					v.setFocus(1)
 					return nil
+				case 'd':
+					v.confirmDelete()
+					return nil
+				case 'e':
+					v.editSelected()
+					return nil
+				case 't':
+					v.editTTL()
+					return nil
 				case 'r', 'R':
 					logger.Debug("[KeysView] 'r' key pressed, reloading keys")
 					// Reload/refresh keys
@@ -271,8 +288,9 @@ func (v *KeysView) GetFilter() string {
 
 // loadKeys loads and displays Redis keys
 func (v *KeysView) loadKeys() {
+	defer v.requestRedraw()
 	logger.Logger.Println("[KeysView] Starting to load keys...")
-	
+
 	keys, err := v.redis.GetKeys("*")
 	if err != nil {
 		logger.Logger.Printf("[KeysView] Error getting keys: %v", err)
@@ -282,7 +300,7 @@ func (v *KeysView) loadKeys() {
 	}
 
 	logger.Logger.Printf("[KeysView] Found %d keys, loading details...", len(keys))
-	
+
 	// Limit the number of keys to process to avoid long waits
 	maxKeys := 1000
 	if len(keys) > maxKeys {
@@ -291,7 +309,7 @@ func (v *KeysView) loadKeys() {
 	}
 
 	v.keys = make([]*redis.KeyInfo, 0, len(keys))
-	
+
 	// Process keys in batches to show progress
 	batchSize := 50
 	for i := 0; i < len(keys); i += batchSize {
@@ -299,7 +317,7 @@ func (v *KeysView) loadKeys() {
 		if end > len(keys) {
 			end = len(keys)
 		}
-		
+
 		for j := i; j < end; j++ {
 			key := keys[j]
 			info, err := v.redis.GetKeyInfo(key)
@@ -314,7 +332,7 @@ func (v *KeysView) loadKeys() {
 			}
 			v.keys = append(v.keys, info)
 		}
-		
+
 		// Update UI after each batch for progress feedback
 		if i%100 == 0 || end == len(keys) {
 			logger.Logger.Printf("[KeysView] Processed %d/%d keys", end, len(keys))
@@ -324,7 +342,7 @@ func (v *KeysView) loadKeys() {
 	}
 
 	logger.Logger.Printf("[KeysView] Finished loading %d keys", len(v.keys))
-	v.refreshKeys()
+	v.applyFilter(v.filterText) // re-apply the filter to the fresh key list
 }
 
 // refreshKeys updates the table with current keys
@@ -344,7 +362,7 @@ func (v *KeysView) refreshKeys() {
 
 	// Add key rows
 	displayKeys := v.getDisplayKeys()
-	
+
 	if len(displayKeys) == 0 {
 		// Show a message when no keys are found
 		v.table.SetCell(1, 0, tview.NewTableCell("No keys found"))
@@ -382,11 +400,18 @@ func (v *KeysView) refreshKeys() {
 		v.table.SetCell(row, 3, tview.NewTableCell(sizeStr))
 	}
 
-	// Select first row if we have data
+	// Keep the current selection if that key is still listed, else select the first row
 	if len(displayKeys) > 0 {
-		v.table.Select(1, 0) // Select first data row (row 1, column 0)
-		v.selectedKey = displayKeys[0].Name
-		v.showKeyDetails(displayKeys[0].Name)
+		sel := 0
+		for i, k := range displayKeys {
+			if k.Name == v.selectedKey {
+				sel = i
+				break
+			}
+		}
+		v.table.Select(sel+1, 0)
+		v.selectedKey = displayKeys[sel].Name
+		v.showKeyDetails(displayKeys[sel].Name)
 	} else {
 		v.keyDetail.SetText("No keys found")
 	}
@@ -661,7 +686,7 @@ func (v *KeysView) cycleFocus() {
 
 // getDisplayKeys returns the keys to display (filtered or all)
 func (v *KeysView) getDisplayKeys() []*redis.KeyInfo {
-	if len(v.filteredKeys) > 0 {
+	if v.filterText != "" {
 		return v.filteredKeys
 	}
 	return v.keys
@@ -675,7 +700,7 @@ func (v *KeysView) Refresh() {
 // showError displays an error message in the table
 func (v *KeysView) showError(message string) {
 	v.table.Clear()
-	
+
 	// Set headers
 	headers := []string{"Type", "Key", "TTL", "Size"}
 	for i, header := range headers {
@@ -685,13 +710,13 @@ func (v *KeysView) showError(message string) {
 				SetAlign(tview.AlignLeft).
 				SetSelectable(false))
 	}
-	
+
 	// Show error message
 	v.table.SetCell(1, 0, tview.NewTableCell("ERROR").SetTextColor(tcell.ColorRed))
 	v.table.SetCell(1, 1, tview.NewTableCell(message).SetTextColor(tcell.ColorRed))
 	v.table.SetCell(1, 2, tview.NewTableCell(""))
 	v.table.SetCell(1, 3, tview.NewTableCell(""))
-	
+
 	// Show error in key details as well
 	v.keyDetail.SetText(fmt.Sprintf("[red]Error:[white] %s", message))
 }

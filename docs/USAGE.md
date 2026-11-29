@@ -1,33 +1,34 @@
-# redis-valkey-tui Usage Guide
+# kv9s Usage Guide
 
-## Quick Start
+## Quick start
 
-1. **Build the application:**
-   ```bash
-   make build
-   ```
+```bash
+make build                 # or: go build -o kv9s .
+./kv9s         # connects to localhost:6379
+./kv9s -host redis.example.com -port 6380 -password mypassword
+```
 
-2. **Run with default settings:**
-   ```bash
-   ./redis-valkey-tui
-   ```
+## Command-line options
 
-3. **Run with custom Redis connection:**
-   ```bash
-   ./redis-valkey-tui -host redis.example.com -port 6380 -password mypassword
-   ```
+| Flag | Description |
+|------|-------------|
+| `-host string` | Redis/Valkey host (default `localhost`) |
+| `-port int` | Port (default `6379`) |
+| `-password string` | Password |
+| `-db int` | Database number (default `0`) |
+| `-readonly` | Start in read-only mode |
+| `-v int` | Log verbosity 0-4: ERROR, WARN, INFO, DEBUG, TRACE (default `0`) |
+| `-console` | Also write logs to stderr |
+| `-version` | Show version information |
+| `-help` | Show help |
 
-## Command Line Options
+Flags override the config file.
 
-- `-host string`: Redis host (default: localhost)
-- `-port int`: Redis port (default: 6379)
-- `-password string`: Redis password
-- `-db int`: Redis database number (default: 0)
-- `-help`: Show help message
+Logs go to `~/.kv9s/logs/app.log`. If something looks wrong, run with `-v 3` or `-v 4`.
 
-## Configuration File
+## Configuration file
 
-redis-valkey-tui will look for a configuration file at `~/.redis-valkey-tui/config.json`. Example:
+The app reads `~/.kv9s/config.json`. If the file is missing, defaults are used. You can copy [`config.example.json`](../config.example.json) as a starting point, or press `s` in the Config view to save the active settings.
 
 ```json
 {
@@ -35,277 +36,152 @@ redis-valkey-tui will look for a configuration file at `~/.redis-valkey-tui/conf
     "host": "localhost",
     "port": 6379,
     "password": "",
-    "db": 0
+    "db": 0,
+    "timeout": 5000,
+    "pool_size": 10,
+    "tls": {
+      "enabled": false,
+      "cert_file": "",
+      "key_file": "",
+      "ca_file": "",
+      "insecure_skip_verify": false
+    }
   },
   "ui": {
-    "theme": "dark",
-    "refresh_ms": 1000
-  }
+    "theme": "default",
+    "refresh_interval": 1000,
+    "max_keys": 1000,
+    "show_memory": true,
+    "show_ttl": true
+  },
+  "read_only": false
 }
 ```
 
-Command line options override config file values.
+Notes:
+- Keep the file private (`chmod 600`) if it contains a password.
+- The `ui` settings are displayed in the Config view but don't change behavior yet.
 
-## Application Modes
+## Views
 
-redis-valkey-tui features multiple modes for different tasks:
+Switch views with the number keys (when no input box has focus).
 
-### 1. Key Browser Mode (Default)
-- **Purpose**: Browse, search, and manage Redis keys
-- **Features**:
-  - Filter keys by pattern
-  - Real-time search
-  - View key values with syntax highlighting
-  - Edit string values
-  - Set/remove TTL
-  - Delete keys with confirmation
-  - Memory usage display
+### 1. Keys
+- Lists keys with type, TTL and memory use. Keys are loaded with `SCAN`, capped at 1,000 keys.
+- `/` focuses the filter box. The list filters as you type.
+- `Enter` (or moving the selection) shows the value and details of the selected key.
+- `Tab` cycles focus between the table, filter and details.
+- `r` reloads keys. `Ctrl+L` clears the filter, `ESC` returns to the table.
+- Value display supports string, list, set, hash and zset. Other types, such as streams, show as unsupported.
+- `e` edits the selected string value in a dialog (the TTL is kept). Other types: use the CLI view.
+- `d` deletes the selected key after a confirmation (Cancel is the default button).
+- `t` sets the TTL in seconds. `0` removes the expiry.
+- The edit, delete and TTL actions need read-write mode (see below).
 
-### 2. Monitoring Mode
-- **Purpose**: Monitor Redis server performance
-- **Features**:
-  - Real-time server metrics
-  - Memory usage tracking
-  - Operations per second
-  - Cache hit/miss ratio
-  - Connection statistics
-  - Server uptime
+### 2. Info
+Server information and statistics. `r` refreshes.
 
-### 3. CLI Mode
-- **Purpose**: Execute Redis commands directly
-- **Features**:
-  - Full Redis command support
-  - Command history
-  - Scrollable output
-  - Auto-completion
-  - Error handling
+### 3. Monitor
+- `s` starts and stops live monitoring, `d` cycles the refresh rate, `c` clears the screen, `r` refreshes.
+- Shows clients, memory, ops/sec, hit/miss rates, command stats, slow log, and cluster nodes if the server is in cluster mode.
 
-### 4. Analytics Mode
-- **Purpose**: Analyze Redis data and performance
-- **Features**:
-  - Advanced metrics
-  - Data analysis tools
-  - Performance insights
+### 4. CLI
+- Type a command and press `Enter`, for example `PING`, `GET mykey`, `TTL mykey`, or `EXPIRE mykey 60`.
+- `↑/↓` browses history when the input is focused. `Tab` moves focus to the output so you can scroll with `↑/↓`, `PgUp/PgDn` and `Home/End`.
+- `Ctrl+L` clears the output.
+- In read-write mode commands are sent as typed, including destructive ones like `DEL` and `FLUSHALL`. In read-only mode only known read commands run.
 
-### 5. Connections Mode
-- **Purpose**: Manage multiple Redis connections
-- **Features**:
-  - Switch between connections
-  - Add/edit/remove connections
-  - Connection status monitoring
+### 5. Config
+Shows the active configuration. `s` saves it to the config file, `r` resets to defaults.
 
-## Navigation
+### 6. Help
+Keyboard shortcut reference. `?` opens the same help as a modal from any view.
 
-### Main Menu
-When you start redis-valkey-tui, you'll see the main menu with 5 options:
-- Use `↑/↓` to navigate
-- Press `Enter` to select
-- Press `q` to quit
+## Read-write and read-only mode
 
-### Quick Mode Switching
-- `F1` or `1`: Key Browser
-- `F2` or `2`: Monitoring  
-- `F3` or `3`: CLI
-- `F4` or `4`: Analytics
-- `F5` or `5`: Connections
-- `ESC`: Return to main menu
+The header badge shows the mode: green **READ-WRITE** or yellow **READ-ONLY**.
 
-## Key Browser Mode
+- Start in read-only with `-readonly` or `"read_only": true`.
+- Press `m` to switch. Read-only takes effect immediately. Read-write asks for confirmation.
+- Read-only blocks `e`, `d` and `t` in the Keys view and every CLI command that is not on the built-in list of read commands (`GET`, `HGETALL`, `SCAN`, `INFO`, `CONFIG GET`, `SLOWLOG GET` and similar). `CONFIG SET`, `CLIENT KILL`, `FLUSHALL`, `EVAL` and anything unknown are blocked.
+- It is a safety guard, not a security boundary. For a hard guarantee, connect with a Redis ACL user that has read-only permissions.
 
-### Filtering and Searching
-1. **Pattern Filtering**: Press `f` to focus the filter input
-   - Enter patterns like `user:*`, `session:*`, `cache:*`
-   - Press `Enter` to apply the filter
-   
-2. **Real-time Search**: Press `s` to focus the search input
-   - Type to search keys in real-time
-   - Search is case-insensitive
-   
-### Key Operations
-1. **View Key**: Select a key and press `Enter`
-   - Shows value formatted by type
-   - JSON strings are automatically formatted
-   - TTL information displayed
+## Pub/Sub
 
-2. **Edit Key**: Press `e` on a selected key
-   - Currently supports string keys only
-   - Can change both key name and value
+There is no Pub/Sub browser yet. The Info view shows `pubsub_channels` and `pubsub_patterns` (the counts). You can run `PUBSUB CHANNELS`, `PUBSUB NUMSUB` and `PUBSUB NUMPAT` in the CLI view. `SUBSCRIBE` and `MONITOR` are not supported there.
 
-3. **Set TTL**: Press `t` on a selected key
-   - Set expiration time in seconds
-   - Remove TTL to make key persistent
-   - View current TTL status
+## Keyboard shortcuts
 
-4. **Delete Key**: Press `d` on a selected key
-   - Confirmation dialog appears
-   - Permanently removes the key
+### Global
+| Key | Action |
+|-----|--------|
+| `1`-`6` | Switch view |
+| `ESC` | Back to Keys view |
+| `m` | Toggle read-only / read-write |
+| `?` | Help modal |
+| `Ctrl+R` | Refresh current view |
+| `Ctrl+C` | Quit |
 
-## Monitoring Mode
+### Keys view
+| Key | Action |
+|-----|--------|
+| `↑/↓` | Navigate keys |
+| `Enter` | View key details |
+| `/` | Focus filter |
+| `Tab` | Cycle focus |
+| `r` | Reload keys |
+| `e` | Edit string value (read-write) |
+| `d` | Delete key (read-write) |
+| `t` | Set/remove TTL (read-write) |
+| `Ctrl+L` | Clear filter (in filter box) |
+| `Ctrl+C` | Clear filter and return to table (in filter box) |
 
-### Metrics Display
-- **Connection Info**: Connected clients
-- **Memory Usage**: Used memory and RSS
-- **Performance**: Operations per second, total commands
-- **Cache Stats**: Hit/miss ratio, keyspace statistics
-- **Server Info**: Uptime, connection details
+### Monitor view
+| Key | Action |
+|-----|--------|
+| `s` | Start/stop monitoring |
+| `d` | Cycle refresh rate |
+| `c` | Clear screen |
+| `r` | Refresh |
 
-### Refresh
-- Press `r` to refresh metrics
-- Press `c` to clear display
-- Use `↑/↓` to scroll through metrics
-
-## CLI Mode
-
-### Supported Commands
-- `PING`: Test connection
-- `INFO`: Get server information
-- `KEYS pattern`: List keys matching pattern
-- `GET key`: Get key value
-- `SET key value`: Set key value
-- `DEL key [key ...]`: Delete keys
-- `EXISTS key [key ...]`: Check key existence
-- `TYPE key`: Get key type
-- `TTL key`: Get key TTL
-- `EXPIRE key seconds`: Set key expiration
-
-### Command History
-- Use `↑/↓` to navigate command history
-- Press `Enter` to execute commands
-- Press `Ctrl+C` to clear output
-
-## Data Type Support
-
-### String
-- Raw text display
-- Automatic JSON formatting
-- Inline editing support
-
-### List
-- Indexed display: `[0] value1`, `[1] value2`
-- Shows list length
-- Supports all Redis list operations
-
-### Set
-- Alphabetically sorted display
-- Shows member count
-- Supports all Redis set operations
-
-### Hash
-- Field-value pairs display
-- Shows field count
-- Supports all Redis hash operations
-
-### Sorted Set (ZSet)
-- Members with scores: `member (score: 1.5)`
-- Sorted by score
-- Shows member count
-
-### Stream
-- Basic stream entry display
-- Shows entry ID and field-value pairs
-- Entry count display
-
-## Keybindings
-
-### Global Navigation
-| Key         | Action                |
-| ----------- | --------------------- |
-| `ESC`       | Return to main menu   |
-| `F1` or `1` | Switch to Key Browser |
-| `F2` or `2` | Switch to Monitoring  |
-| `F3` or `3` | Switch to CLI Mode    |
-| `F4` or `4` | Switch to Analytics   |
-| `F5` or `5` | Switch to Connections |
-| `q`         | Quit (from main menu) |
-
-### Key Browser Mode
-| Key     | Action              |
-| ------- | ------------------- |
-| `r`     | Refresh key list    |
-| `d`     | Delete selected key |
-| `e`     | Edit selected key   |
-| `t`     | Set/modify TTL      |
-| `f`     | Focus filter input  |
-| `s`     | Focus search input  |
-| `↑/↓`   | Navigate keys       |
-| `Enter` | View key details    |
-
-### Monitoring Mode
-| Key   | Action          |
-| ----- | --------------- |
-| `r`   | Refresh metrics |
-| `c`   | Clear display   |
-| `↑/↓` | Scroll metrics  |
-
-### CLI Mode
-| Key      | Action          |
-| -------- | --------------- |
-| `Enter`  | Execute command |
-| `↑/↓`    | Command history |
-| `Ctrl+C` | Clear output    |
-
-### Connection Mode
-| Key | Action            |
-| --- | ----------------- |
-| `n` | New connection    |
-| `e` | Edit connection   |
-| `d` | Delete connection |
+### CLI view
+| Key | Action |
+|-----|--------|
+| `Enter` | Execute command |
+| `↑/↓` | History / scroll |
+| `Tab` | Switch input/output focus |
+| `Ctrl+L` | Clear output |
 
 ## Examples
 
-### Basic Usage
 ```bash
-# Connect to local Redis
-./redis-valkey-tui
+# Local server
+./kv9s
 
-# Connect to remote Redis with authentication
-./redis-valkey-tui -host redis.example.com -port 6380 -password secret123
+# Remote server with auth and a specific database
+./kv9s -host redis.example.com -port 6380 -password secret -db 2
 
-# Connect to specific database
-./redis-valkey-tui -db 2
-```
+# Use the config file but override the database
+./kv9s -db 3
 
-### Using Configuration File
-Create `~/.redis-valkey-tui/config.json`:
-```json
-{
-  "redis": {
-    "host": "redis.example.com",
-    "port": 6380,
-    "password": "secret123",
-    "db": 1
-  }
-}
-```
+# Look but don't touch
+./kv9s -readonly
 
-Then simply run:
-```bash
-./redis-valkey-tui
-```
-
-### Overriding Configuration
-```bash
-# Use config file but override the database
-./redis-valkey-tui -db 3
-
-# Use config file but override the host
-./redis-valkey-tui -host localhost
+# Debug logging in the terminal
+./kv9s -v 4 -console
 ```
 
 ## Troubleshooting
 
-### Connection Issues
-- Ensure Redis/Valkey server is running
-- Check host and port settings
-- Verify authentication credentials
-- Check network connectivity
+**Cannot connect**
+- Check that the server is running and that host and port are correct.
+- Check the password and, for TLS servers, the `tls` section of the config.
+- Run with `-v 3 -console` and look at the connection error.
 
-### Performance
-- For large datasets, consider using Redis SCAN instead of KEYS
-- The application refreshes the key list when 'r' is pressed
-- Large values may take time to display
+**Missing keys**
+- Only the first 1,000 keys are shown. Use `/` to narrow the list.
+- In cluster mode, only the connected node is scanned.
 
-### Building Issues
-- Ensure Go 1.21+ is installed
-- Run `go mod tidy` to resolve dependencies
-- Check that all required packages are available
+**Build problems**
+- Go 1.21 or later is required.
+- Run `go mod tidy` to resolve dependencies.

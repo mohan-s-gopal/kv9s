@@ -2,8 +2,8 @@ package ui
 
 import (
 	"fmt"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/redis"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
+	"github.com/mohan-s-gopal/kv9s/internal/redis"
 	"strings"
 	"time"
 
@@ -14,21 +14,21 @@ import (
 
 // MonitorView represents the monitoring view
 type MonitorView struct {
-	redis     *redis.Client
-	
+	redis *redis.Client
+
 	// UI Components
-	flex          *tview.Flex
-	statsTable    *tview.Table
-	commandTable  *tview.Table
-	clientTable   *tview.Table
-	infoText      *tview.TextView
+	flex         *tview.Flex
+	statsTable   *tview.Table
+	commandTable *tview.Table
+	clientTable  *tview.Table
+	infoText     *tview.TextView
 
 	// Monitoring state
-	monitoring    bool
-	ticker        *time.Ticker
-	stopChan      chan bool
-	refreshRate   time.Duration
-	refreshIndex  int // Index for cycling through refresh rates
+	monitoring   bool
+	ticker       *time.Ticker
+	stopChan     chan bool
+	refreshRate  time.Duration
+	refreshIndex int // Index for cycling through refresh rates
 }
 
 // NewMonitorView creates a new monitor view
@@ -43,10 +43,10 @@ func NewMonitorView(redisClient *redis.Client) *MonitorView {
 
 	view.setupUI()
 	view.loadData()
-	
+
 	// Start monitoring automatically like top/htop
 	view.startMonitoring()
-	
+
 	logger.Logger.Println("MonitorView initialized")
 
 	return view
@@ -60,7 +60,7 @@ func (v *MonitorView) setupUI() {
 		SetTitle("Command Statistics").
 		SetTitleAlign(tview.AlignLeft)
 	v.commandTable.SetSelectable(true, false)
-	
+
 	// Set command table headers
 	headers := []string{"Command", "Number of calls", "Total Duration ↓", "Duration per call", "RejectedCalls", "FailedCalls", "CallsMaster"}
 	for i, header := range headers {
@@ -77,7 +77,7 @@ func (v *MonitorView) setupUI() {
 		SetTitle("Client connections").
 		SetTitleAlign(tview.AlignLeft)
 	v.clientTable.SetSelectable(true, false)
-	
+
 	// Set client table headers
 	clientHeaders := []string{"Client", "Total duration", "Idle time ↓", "Last command"}
 	for i, header := range clientHeaders {
@@ -106,18 +106,18 @@ func (v *MonitorView) setupUI() {
 
 	// Create main layout with vertical arrangement
 	v.flex = tview.NewFlex().SetDirection(tview.FlexRow)
-	
+
 	// Top section: Command table
 	v.flex.AddItem(v.commandTable, 0, 2, true)
-	
+
 	// Middle section: Client connections table
 	v.flex.AddItem(v.clientTable, 0, 2, false)
-	
+
 	// Bottom section: Server stats and system info side by side
 	bottomFlex := tview.NewFlex().SetDirection(tview.FlexColumn)
 	bottomFlex.AddItem(v.statsTable, 0, 1, false)
 	bottomFlex.AddItem(v.infoText, 0, 1, false)
-	
+
 	v.flex.AddItem(bottomFlex, 0, 1, false)
 
 	// Set input capture for the main flex
@@ -206,16 +206,16 @@ func (v *MonitorView) cycleRefreshRate() {
 		5 * time.Second,  // Slow
 		10 * time.Second, // Very slow
 	}
-	
+
 	v.refreshIndex = (v.refreshIndex + 1) % len(refreshRates)
 	v.refreshRate = refreshRates[v.refreshIndex]
-	
+
 	// Restart monitoring with new rate if currently monitoring
 	if v.monitoring {
 		v.stopMonitoring()
 		v.startMonitoring()
 	}
-	
+
 	// Update title to show current refresh rate
 	v.updateTitleWithRefreshRate()
 }
@@ -223,7 +223,7 @@ func (v *MonitorView) cycleRefreshRate() {
 // updateTitleWithRefreshRate updates titles to show refresh rate
 func (v *MonitorView) updateTitleWithRefreshRate() {
 	rateStr := fmt.Sprintf("%.0fs", v.refreshRate.Seconds())
-	
+
 	if v.monitoring {
 		v.commandTable.SetTitle(fmt.Sprintf("Command Statistics [ACTIVE - %s]", rateStr))
 		v.clientTable.SetTitle(fmt.Sprintf("Client connections [ACTIVE - %s]", rateStr))
@@ -248,15 +248,15 @@ func (v *MonitorView) clearScreen() {
 	for row := v.commandTable.GetRowCount() - 1; row > 0; row-- {
 		v.commandTable.RemoveRow(row)
 	}
-	
+
 	// Clear client table (keep headers)
 	for row := v.clientTable.GetRowCount() - 1; row > 0; row-- {
 		v.clientTable.RemoveRow(row)
 	}
-	
+
 	// Clear stats table
 	v.statsTable.Clear()
-	
+
 	// Clear info text
 	v.infoText.SetText("")
 }
@@ -297,25 +297,25 @@ func (v *MonitorView) loadCommandStats() {
 	// Add data rows
 	for i, stat := range stats {
 		row := i + 1
-		
+
 		// Command name
 		v.commandTable.SetCell(row, 0, tview.NewTableCell(stat.Command))
-		
+
 		// Number of calls
 		v.commandTable.SetCell(row, 1, tview.NewTableCell(fmt.Sprintf("%.0f", float64(stat.Calls))))
-		
+
 		// Total duration
 		v.commandTable.SetCell(row, 2, tview.NewTableCell(fmt.Sprintf("%.1f ms", stat.TotalDuration)))
-		
+
 		// Duration per call
 		v.commandTable.SetCell(row, 3, tview.NewTableCell(fmt.Sprintf("%.1f ms", stat.DurationPerCall)))
-		
+
 		// Rejected calls
 		v.commandTable.SetCell(row, 4, tview.NewTableCell(fmt.Sprintf("%d", stat.RejectedCalls)))
-		
+
 		// Failed calls
 		v.commandTable.SetCell(row, 5, tview.NewTableCell(fmt.Sprintf("%d", stat.FailedCalls)))
-		
+
 		// CallsMaster (not available in standard Redis, show 0)
 		v.commandTable.SetCell(row, 6, tview.NewTableCell("0"))
 	}
@@ -336,7 +336,7 @@ func (v *MonitorView) loadClientConnections() {
 		v.clientTable.RemoveRow(row)
 	}
 
-	// Sort clients by idle time (descending) 
+	// Sort clients by idle time (descending)
 	for i := 0; i < len(clients)-1; i++ {
 		for j := 0; j < len(clients)-i-1; j++ {
 			if clients[j].Idle < clients[j+1].Idle {
@@ -348,24 +348,24 @@ func (v *MonitorView) loadClientConnections() {
 	// Add data rows
 	for i, client := range clients {
 		row := i + 1
-		
+
 		// Client address (IP:Port format)
 		clientAddr := client.Address
 		if client.Name != "" {
 			clientAddr = client.Name + " (" + client.Address + ")"
 		}
 		v.clientTable.SetCell(row, 0, tview.NewTableCell(clientAddr))
-		
+
 		// Total duration (connection age in minutes)
 		v.clientTable.SetCell(row, 1, tview.NewTableCell(fmt.Sprintf("%.1f mins", client.TotalDuration)))
-		
+
 		// Idle time in seconds
 		idleStr := fmt.Sprintf("%d s", client.Idle)
 		if client.Idle > 60 {
 			idleStr = fmt.Sprintf("%.1f mins", float64(client.Idle)/60.0)
 		}
 		v.clientTable.SetCell(row, 2, tview.NewTableCell(idleStr))
-		
+
 		// Last command
 		lastCmd := client.LastCommand
 		if lastCmd == "" {
@@ -386,7 +386,7 @@ func (v *MonitorView) loadServerStats() {
 	}
 
 	v.statsTable.Clear()
-	
+
 	// Calculate hit rate
 	hitRate := float64(0)
 	if metrics.KeyspaceHits+metrics.KeyspaceMisses > 0 {
@@ -421,13 +421,13 @@ func (v *MonitorView) loadSystemInfo() {
 	}
 
 	timestamp := time.Now().Format("15:04:05")
-	
+
 	// Get cluster information
 	clusterEnabled := getInfoValue(info, "cluster_enabled", "0")
 	slowlogLen := getInfoValue(info, "slowlog_len", "0")
 	totalConnections := getInfoValue(info, "total_connections_received", "0")
 	rejectedConnections := getInfoValue(info, "rejected_connections", "0")
-	
+
 	infoText := fmt.Sprintf(`[yellow]Last Updated: %s[white]
 
 [cyan]━━━ Connection Details ━━━[white]
@@ -507,7 +507,7 @@ func (v *MonitorView) getClusterNodesInfo() string {
 			statusColor = "red"
 		}
 
-		info += fmt.Sprintf("  [green]%s[white] - [yellow]%s[white] - [cyan]%s[white] - [%s]%s[white]\n", 
+		info += fmt.Sprintf("  [green]%s[white] - [yellow]%s[white] - [cyan]%s[white] - [%s]%s[white]\n",
 			nodeID, role, hostPort, statusColor, linkState)
 	}
 

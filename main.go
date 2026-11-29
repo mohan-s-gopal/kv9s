@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/mohan-s-gopal/redis-valkey-tui/cmd"
+	"github.com/mohan-s-gopal/kv9s/cmd"
 )
 
 func main() {

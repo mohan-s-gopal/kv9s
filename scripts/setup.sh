@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# Setup script for redis-valkey-tui development
+# Setup script for kv9s development
 
 set -e
 
-echo "Setting up redis-valkey-tui development environment..."
+echo "Setting up kv9s development environment..."
 
 # Check if Go is installed
 if ! command -v go &> /dev/null; then
@@ -28,27 +28,27 @@ echo "Installing dependencies..."
 go mod download
 
 # Build the application
-echo "Building redis-valkey-tui..."
+echo "Building kv9s..."
 make build
 
 # Run tests
 echo "Running tests..."
-go test -v .
+go test ./...
 
 # Create example config
 echo "Creating example config..."
-mkdir -p ~/.redis-valkey-tui
-if [ ! -f ~/.redis-valkey-tui/config.json ]; then
-    cp config.example.json ~/.redis-valkey-tui/config.json
-    echo "Example config created at ~/.redis-valkey-tui/config.json"
+mkdir -p ~/.kv9s
+if [ ! -f ~/.kv9s/config.json ]; then
+    cp config.example.json ~/.kv9s/config.json
+    echo "Example config created at ~/.kv9s/config.json"
 fi
 
 echo ""
 echo "Setup complete! 🎉"
 echo ""
 echo "To get started:"
-echo "  ./redis-valkey-tui -help    # Show help"
-echo "  ./redis-valkey-tui          # Connect to localhost:6379"
-echo "  make run          # Run with make"
+echo "  ./kv9s -help    # Show help"
+echo "  ./kv9s          # Connect to localhost:6379"
+echo "  make run                    # Run with make"
 echo ""
-echo "For more information, see README.md and USAGE.md"
+echo "For more information, see README.md and docs/USAGE.md"

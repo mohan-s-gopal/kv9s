@@ -1,244 +1,50 @@
-# redis-cli-dashboard Release Notes
+# kv9s Release Notes
 
-## Version 1.0.0 - Initial Release
+Releases are published on the [GitHub releases page](https://github.com/mohan-s-gopal/kv9s/releases), where GoReleaser generates the changelog for each tag.
 
-### Overview
-redis-cli-dashboard is a comprehensive Terminal User Interface (TUI) client for Redis and Valkey, designed to provide advanced features inspired by RedisInsight while maintaining the efficiency and simplicity of a command-line interface.
+## Unreleased
 
-### Features
+### Renamed to kv9s
+- The project, module path (`github.com/mohan-s-gopal/kv9s`), binary, Docker image, release archives (`kv9s_<OS>_<arch>`) and config directory (`~/.kv9s/`) now use the name `kv9s`.
+- An existing `~/.redis-valkey-tui/config.json` is still read if `~/.kv9s/config.json` doesn't exist. Logs now go to `~/.kv9s/logs/app.log`.
 
-#### 🎯 Core Functionality
-- **Multi-mode Navigation**: Five distinct modes for different use cases
-- **Real-time Data**: Live monitoring and real-time updates
-- **Advanced Search**: Pattern filtering and real-time search capabilities
-- **TTL Management**: View and modify key expiration times
-- **Memory Analytics**: Track memory usage and key statistics
+### New
+- **Read-write and read-only modes.** Start with `-readonly` or `"read_only": true`, or press `m` to switch. The header shows the mode. Read-only blocks edits, deletes, TTL changes and any CLI command that is not a known read command.
+- **Edit, delete and TTL actions in the Keys view** (`e`, `d`, `t`). Editing a string keeps its TTL. Deleting asks for confirmation.
 
-#### 📊 Application Modes
+### Fixes
+- Documentation, in-app help and `-help` output now match the real keybindings and features.
+- Removed references to the old project name (`redis-cli-dashboard`) and to modes that do not exist (Analytics, Connections, F-keys).
+- GoReleaser now injects version, commit and build time into the right package, so `-version` reports real values in release binaries.
+- `config.example.json` now has TLS disabled, so copying it as-is works against a plain local server.
+- The Keys list repaints after a background reload, keeps the selected key and re-applies the active filter.
+- `Client.TTL` now returns `-1` for keys with no expiry (it returned `0`).
+- The header no longer says "redis-dashboard".
+- The logger no longer panics when the log file can't be created.
+- Removed the committed `config.json` and a stale build artifact from version control. `/config.json` is now git-ignored.
 
-1. **Key Browser Mode**
-   - Browse and manage Redis keys with pagination
-   - Pattern filtering and real-time search
-   - TTL display and management
-   - Value editing with JSON formatting
-   - Memory usage tracking
+## Current feature set
 
-2. **Monitoring Mode**
-   - Real-time server metrics
-   - Connection monitoring
-   - Performance statistics
-   - Memory usage graphs
-   - Client connections tracking
+- **Keys view:** filterable key list using `SCAN` (up to 1,000 keys), type, TTL and memory display, value viewer for string, list, set, hash and zset, plus edit (strings), delete and TTL actions.
+- **Info view:** server info and statistics.
+- **Monitor view:** live clients, memory, ops/sec, hit/miss rate, command stats, slow log and cluster nodes.
+- **CLI view:** run commands with history and scrollable output.
+- **Config view:** view, save, and reset configuration.
+- TLS support, JSON config file and command-line overrides.
 
-3. **CLI Mode**
-   - Built-in Redis command line interface
-   - Command history with navigation
-   - Scrollable output buffer
-   - Error handling and validation
-   - Syntax highlighting
+## Known limitations
 
-4. **Analytics Mode**
-   - Key type distribution analysis
-   - Memory usage statistics
-   - Performance analytics
-   - Query execution metrics
-   - Data visualization
+- Editing supports string values only.
+- Pub/Sub is not browsable. The Info view shows only channel and pattern counts.
+- Cluster mode only scans the connected node.
+- `ui.theme`, `ui.refresh_interval`, `ui.max_keys`, `ui.show_memory` and `ui.show_ttl` are not applied yet.
+- No mouse support is enabled.
 
-5. **Connections Mode**
-   - Connection management framework
-   - Multi-database support
-   - Connection pooling
-   - Authentication handling
-   - Connection testing
+## Roadmap ideas
 
-#### 🔧 Technical Features
-
-- **Data Type Support**: All Redis data types (String, List, Set, Hash, Sorted Set, Stream)
-- **JSON Formatting**: Automatic JSON detection and formatting
-- **Error Handling**: Comprehensive error handling and user feedback
-- **Configuration**: JSON-based configuration with CLI overrides
-- **Cross-platform**: Support for Linux, macOS, and Windows
-
-### Installation
-
-#### Prerequisites
-- Go 1.21 or later
-- Redis/Valkey server (for testing)
-
-#### Quick Setup
-```bash
-# Clone and setup
-git clone <repository-url>
-cd redis-cli-dashboard
-./setup.sh
-
-# Or manually
-go mod download
-go build -o redis-cli-dashboard .
-```
-
-#### Using Docker
-```bash
-docker build -t redis-cli-dashboard .
-docker run -it redis-cli-dashboard
-```
-
-### Usage
-
-#### Basic Usage
-```bash
-# Connect to local Redis
-./redis-cli-dashboard
-
-# Connect to remote server
-./redis-cli-dashboard -host redis.example.com -port 6380
-
-# Connect with authentication
-./redis-cli-dashboard -password mypassword -db 1
-```
-
-#### Configuration
-Create `~/.redis-valkey-tui/config.json`:
-```json
-{
-  "host": "localhost",
-  "port": 6379,
-  "password": "",
-  "db": 0,
-  "timeout": 5000,
-  "pool_size": 10
-}
-```
-
-### Key Bindings
-
-#### Global
-- `ESC`: Return to main menu
-- `F1/1`: Key Browser mode
-- `F2/2`: Monitoring mode
-- `F3/3`: CLI mode
-- `F4/4`: Analytics mode
-- `F5/5`: Connections mode
-- `q`: Quit (from main menu)
-
-#### Key Browser Mode
-- `r`: Refresh keys
-- `d`: Delete selected key
-- `e`: Edit selected key
-- `t`: Set/modify TTL
-- `f`: Focus filter input
-- `s`: Focus search input
-- `↑/↓`: Navigate keys
-
-#### Monitoring Mode
-- `r`: Refresh metrics
-- `c`: Clear display
-- `↑/↓`: Scroll metrics
-
-#### CLI Mode
-- `Enter`: Execute command
-- `↑/↓`: Command history
-- `Ctrl+C`: Clear output
-
-### Architecture
-
-#### Components
-- **main.go**: Application entry point and CLI parsing
-- **enhanced_app.go**: Main TUI application with multi-mode support
-- **config.go**: Configuration management
-- **cli.go**: Command-line interface and help system
-
-#### Dependencies
-- `github.com/gdamore/tcell/v2`: Terminal handling
-- `github.com/rivo/tview`: TUI framework
-- `github.com/go-redis/redis/v8`: Redis client
-
-### Development
-
-#### Building
-```bash
-# Development build
-make build
-
-# Cross-platform builds
-make build-all
-
-# Run tests
-make test
-
-# Clean build artifacts
-make clean
-```
-
-#### Testing
-```bash
-# Run unit tests
-go test -v .
-
-# Run with coverage
-go test -v -cover .
-
-# Demo script
-./demo.sh
-```
-
-### Comparison with Other Tools
-
-#### vs RedisInsight
-- ✅ Terminal-based (no GUI required)
-- ✅ Lightweight and fast
-- ✅ All core features implemented
-- ❌ No modules/graph support
-- ❌ No web interface
-
-#### vs Redis CLI
-- ✅ Visual interface
-- ✅ Real-time monitoring
-- ✅ Advanced key management
-- ✅ Multi-mode navigation
-- ✅ Built-in analytics
-
-#### vs redis-commander
-- ✅ No web server required
-- ✅ Better performance
-- ✅ More advanced features
-- ❌ No web interface
-- ❌ No multi-user support
-
-### Roadmap
-
-#### Planned Features
-- [ ] Redis module support
-- [ ] SSH tunneling
-- [ ] Advanced analytics
-- [ ] Export/import functionality
-- [ ] Plugin system
-- [ ] Multi-server support
-
-#### Known Limitations
-- No Redis modules/graph support
-- No web interface
-- Single-user only
-- No clustering support
-
-### Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-### Support
-
-- Documentation: See README.md and USAGE.md
-- Issues: GitHub Issues
-- Features: See Features.md for detailed feature list
-
-### License
-
-MIT License - see LICENSE file for details.
-
----
-
-**Built with ❤️ for the Redis/Valkey community**
+- Pub/Sub view (channels, subscriber counts, live message tail)
+- Editing for hashes, lists, sets and sorted sets
+- Multiple saved connections
+- Streams and other data types in the value viewer
+- Cluster-wide key scanning
+- Homebrew tap

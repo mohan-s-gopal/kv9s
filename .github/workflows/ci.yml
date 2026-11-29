@@ -32,10 +32,10 @@ jobs:
         run: go test -v ./...
 
       - name: Build
-        run: go build -o redis-valkey-tui .
+        run: go build -o kv9s .
 
       - name: Test build
-        run: ./redis-valkey-tui -help
+        run: ./kv9s -help
 
   build:
     runs-on: ubuntu-latest

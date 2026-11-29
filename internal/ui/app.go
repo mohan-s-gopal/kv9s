@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/redis"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
+	"github.com/mohan-s-gopal/kv9s/internal/redis"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
@@ -43,6 +43,7 @@ type App struct {
 	// Current state
 	currentView ViewType
 	headerBar   *tview.Flex
+	headerText  *tview.TextView
 	contextBar  *tview.TextView
 	statusBar   *tview.TextView
 	footerBar   *tview.TextView
@@ -107,6 +108,7 @@ func (a *App) Run() error {
 	}
 
 	logger.Logger.Printf("SUCCESS: Connected to Redis server version: %s", version)
+	redisClient.SetReadOnly(a.config.ReadOnly)
 	a.redis = redisClient
 
 	// Initialize UI components with error handling
@@ -169,6 +171,13 @@ func (a *App) initializeViews() error {
 		return fmt.Errorf("failed to create KeysView")
 	}
 
+	a.keysView.SetPages(a.pages)
+	a.keysView.SetRedrawCallback(func() {
+		if !a.testMode && a.app != nil {
+			a.app.Draw()
+		}
+	})
+
 	// Set up focus callback for KeysView
 	a.keysView.SetFocusCallback(func(component tview.Primitive) {
 		if !a.testMode && a.app != nil {
@@ -216,7 +225,7 @@ func (a *App) setupUI() {
 	a.footerBar = tview.NewTextView().
 		SetDynamicColors(true).
 		SetTextAlign(tview.AlignLeft).
-		SetText("[yellow]Navigation:[white] 1=Keys 2=Info 3=Monitor 4=CLI 5=Config 6=Help | [yellow]Global:[white] ESC=home r=refresh ?=help Ctrl+C=quit")
+		SetText("[yellow]Navigation:[white] 1=Keys 2=Info 3=Monitor 4=CLI 5=Config 6=Help | [yellow]Global:[white] ESC=home Ctrl+R=refresh m=read/write mode ?=help Ctrl+C=quit | [yellow]Keys:[white] d=delete e=edit t=ttl")
 	a.footerBar.SetBorder(true).
 		SetTitle("Shortcuts").
 		SetBorderPadding(0, 0, 1, 1)
@@ -623,6 +632,16 @@ func (a *App) handleGlobalKeys(event *tcell.EventKey) *tcell.EventKey {
 	logger.Tracef("Global key handler received event: Key=%v, Rune=%c, Mod=%v",
 		event.Key(), event.Rune(), event.Modifiers())
 
+	// While a dialog is open, only Ctrl+C is global so typing and Esc reach the dialog.
+	if front, _ := a.pages.GetFrontPage(); front == keysModalPage || front == modeModalPage {
+		if event.Key() == tcell.KeyCtrlC {
+			a.cleanup()
+			a.app.Stop()
+			return nil
+		}
+		return event
+	}
+
 	// Only handle specific global keys, let everything else pass through to views
 	switch event.Key() {
 	case tcell.KeyCtrlC:
@@ -649,6 +668,9 @@ func (a *App) handleGlobalKeys(event *tcell.EventKey) *tcell.EventKey {
 	}
 
 	switch event.Rune() {
+	case 'm', 'M':
+		a.toggleReadOnly()
+		return nil
 	case '1':
 		logger.Debug("Number key '1' pressed, switching to Keys view")
 		a.switchView(KeysViewType)
@@ -718,6 +740,46 @@ func (a *App) executeCommand(command string) {
 	}
 }
 
+const modeModalPage = "mode-modal"
+
+// toggleReadOnly switches between read-only and read-write mode. Turning
+// writes on asks for confirmation; turning them off is immediate.
+func (a *App) toggleReadOnly() {
+	if a.redis == nil {
+		return
+	}
+	if !a.redis.ReadOnly() {
+		a.setReadOnly(true)
+		return
+	}
+
+	modal := tview.NewModal().
+		SetText("Switch to READ-WRITE mode?\n\nYou will be able to edit values, delete keys,\nchange TTLs and run write commands in the CLI.").
+		AddButtons([]string{"Stay read-only", "Enable writes"}).
+		SetDoneFunc(func(_ int, label string) {
+			a.pages.RemovePage(modeModalPage)
+			a.app.SetFocus(a.getCurrentView())
+			if label == "Enable writes" {
+				a.setReadOnly(false)
+			}
+		})
+	a.pages.AddPage(modeModalPage, modal, true, true)
+	a.app.SetFocus(modal)
+}
+
+// setReadOnly applies the access mode everywhere it is shown or enforced.
+func (a *App) setReadOnly(readOnly bool) {
+	a.redis.SetReadOnly(readOnly)
+	a.config.ReadOnly = readOnly
+	logger.Infof("Access mode set to %s", modeLabel(readOnly))
+	if a.headerText != nil {
+		a.updateHeaderContent(a.headerText)
+	}
+	if a.configView != nil {
+		a.configView.Refresh()
+	}
+}
+
 // showHelp shows the help modal
 func (a *App) showHelp() {
 	a.helpVisible = true
@@ -770,58 +832,51 @@ func (a *App) cleanup() {
 
 // getHelpText returns the help text
 func (a *App) getHelpText() string {
-	return `redis-valkey-tui Help
+	return `kv9s Help
 
-Quick Navigation:
-  1           Switch to Keys view
-  2           Switch to Info view
-  3           Switch to Monitor view
-  4           Switch to CLI view
-  5           Switch to Config view
-  6           Switch to Help view
+Views (press the number):
+  1           Keys     - browse and filter keys, inspect values
+  2           Info     - server info and stats
+  3           Monitor  - live metrics, clients, commands, slow log
+  4           CLI      - run Redis/Valkey commands
+  5           Config   - view/save configuration
+  6           Help     - this help
 
-Navigation Commands:
-  :keys       Switch to Keys view
-  :info       Switch to Info view
-  :monitor    Switch to Monitor view
-  :cli        Switch to CLI view
-  :config     Switch to Config view
-  :help       Switch to Help view
-
-Global Commands:
-  :quit, :q   Quit application
-  :refresh, :r Refresh current view
-  Ctrl+C      Quit application
+Global:
+  m           Toggle read-only / read-write mode
+  ESC         Back to Keys view
   Ctrl+R      Refresh current view
+  Ctrl+C      Quit
   ?           Show this help modal
 
 Keys View:
-  d           Delete selected key
-  e           Edit selected key
-  t           Set TTL for selected key
-  /           Filter keys
-  r           Refresh keys
-  c           Execute command
+  /           Focus the filter box (filters as you type)
+  Tab         Cycle focus (table / filter / details)
   Enter       View key details
+  r           Reload keys
+  e           Edit selected string value   (read-write mode)
+  d           Delete selected key          (read-write mode)
+  t           Set or remove TTL            (read-write mode)
+  Ctrl+L      Clear filter (while in filter box)
 
 Info View:
   r           Refresh server info
-  c           Execute command
 
 Monitor View:
-  s           Start/stop monitoring
+  s           Start/stop live monitoring
+  d           Cycle refresh rate
   c           Clear screen
   r           Refresh metrics
 
 CLI View:
   Enter       Execute command
-  ↑/↓         Navigate command history
-  Ctrl+L      Clear screen
+  ↑/↓         Command history
+  Tab         Switch focus between input and output
+  Ctrl+L      Clear output
 
 Config View:
   s           Save configuration
   r           Reset to defaults
-  c           Execute command
 
-Press ESC to close dialogs or return to previous view.`
+Press ESC to close dialogs or return to the Keys view.`
 }

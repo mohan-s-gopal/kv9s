@@ -1,13 +1,13 @@
 {
   "redis": {
     "host": "localhost",
-    "port": 6380,
+    "port": 6379,
     "password": "",
     "db": 0,
     "timeout": 5000,
     "pool_size": 10,
     "tls": {
-      "enabled": true,
+      "enabled": false,
       "cert_file": "/path/to/client.crt",
       "key_file": "/path/to/client.key",
       "ca_file": "/path/to/ca.crt",

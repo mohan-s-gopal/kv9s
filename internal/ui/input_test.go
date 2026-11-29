@@ -2,10 +2,10 @@ package ui
 
 import (
 	"github.com/gdamore/tcell/v2"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
 	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
 	"testing"
 )
 

@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fmt"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/config"
+	"github.com/mohan-s-gopal/kv9s/internal/config"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
@@ -61,7 +61,7 @@ func (v *ConfigView) handleInput(event *tcell.EventKey) *tcell.EventKey {
 
 // loadConfig loads and displays the configuration
 func (v *ConfigView) loadConfig() {
-	text := `[yellow]redis-valkey-tui Configuration[white]
+	text := `[yellow]kv9s Configuration[white]
 
 [green]Redis Connection:[white]
   Host: [cyan]%s[white]
@@ -70,6 +70,7 @@ func (v *ConfigView) loadConfig() {
   Database: [cyan]%d[white]
   Timeout: [cyan]%d ms[white]
   Pool Size: [cyan]%d[white]
+  Mode: [cyan]%s[white]
 
 [green]UI Settings:[white]
   Theme: [cyan]%s[white]
@@ -98,6 +99,7 @@ Use the config file directly for now.[white]`
 		v.config.Redis.DB,
 		v.config.Redis.Timeout,
 		v.config.Redis.PoolSize,
+		modeLabel(v.config.ReadOnly),
 		v.config.UI.Theme,
 		v.config.UI.RefreshInterval,
 		v.config.UI.MaxKeys,
@@ -121,6 +123,7 @@ func (v *ConfigView) saveConfig() {
 // resetConfig resets the configuration to defaults
 func (v *ConfigView) resetConfig() {
 	defaultConfig := config.Default()
+	defaultConfig.ReadOnly = v.config.ReadOnly // the live mode is toggled with 'm', not reset
 	*v.config = *defaultConfig
 	v.loadConfig()
 }
@@ -128,4 +131,12 @@ func (v *ConfigView) resetConfig() {
 // Refresh refreshes the config view
 func (v *ConfigView) Refresh() {
 	v.loadConfig()
+}
+
+// modeLabel returns a human-readable access mode.
+func modeLabel(readOnly bool) string {
+	if readOnly {
+		return "read-only"
+	}
+	return "read-write"
 }

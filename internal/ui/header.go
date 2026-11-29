@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/logger"
-	"github.com/mohan-s-gopal/redis-valkey-tui/internal/utils"
+	"github.com/mohan-s-gopal/kv9s/internal/logger"
+	"github.com/mohan-s-gopal/kv9s/internal/utils"
 
 	"github.com/dustin/go-humanize"
 	"github.com/rivo/tview"
@@ -21,6 +21,7 @@ func (a *App) createHeader() *tview.Flex {
 	// Set the initial header content
 	header.SetBorder(true)
 	header.SetBorderPadding(0, 0, 1, 1)
+	a.headerText = header
 	a.updateHeaderContent(header)
 
 	// Create a flex container for the header
@@ -105,7 +106,8 @@ func (a *App) formatHeaderText() string {
 	memory := humanize.Bytes(uint64(usedMemory))
 	uptime := utils.FormatUptime(uptimeSeconds)
 
-	return fmt.Sprintf(" redis-dashboard │ DB: db%d │ Keys: %d │ Version: %s │ State: %s │ Eviction: %s │ Memory: %s │ Clients: %d │ Uptime: %s │ [dim]1-6: Views │ ?: Help[white] ",
+	return fmt.Sprintf(" kv9s │ Mode: %s │ DB: db%d │ Keys: %d │ Version: %s │ State: %s │ Eviction: %s │ Memory: %s │ Clients: %d │ Uptime: %s │ [dim]1-6: Views │ ?: Help[white] ",
+		modeTag(a.redis.ReadOnly()),
 		a.config.Redis.DB,
 		keyCount,
 		redisVersion,
@@ -114,6 +116,14 @@ func (a *App) formatHeaderText() string {
 		memory,
 		connectedClients,
 		uptime)
+}
+
+// modeTag returns the colored access-mode label for the header.
+func modeTag(readOnly bool) string {
+	if readOnly {
+		return "[black:yellow] READ-ONLY [-:-]"
+	}
+	return "[black:green] READ-WRITE [-:-]"
 }
 
 // updateHeaderContent updates the header content with Redis metrics

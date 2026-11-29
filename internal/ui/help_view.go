@@ -34,33 +34,42 @@ func (v *HelpView) setupUI() {
 		return event
 	})
 
-	helpText := `[yellow]Navigation[white]
-  [yellow]↑/↓[white]............Navigate keys
-  [yellow]Enter[white]..........Select key
-  [yellow]Esc[white]............Back/Close
-  [yellow]Tab[white]............Next view
-  [yellow]Shift+Tab[white]......Previous view
-
-[yellow]Views[white]
+	helpText := `[yellow]Views[white]
   [yellow]1[white]..............Keys view
-  [yellow]2[white]..............Monitor view
-  [yellow]3[white]..............Info view
+  [yellow]2[white]..............Info view
+  [yellow]3[white]..............Monitor view
   [yellow]4[white]..............CLI view
   [yellow]5[white]..............Config view
+  [yellow]6[white]..............Help view
 
-[yellow]Key Actions[white]
-  [yellow]a[white]..............Add key
-  [yellow]d[white]..............Delete key
-  [yellow]e[white]..............Edit key
+[yellow]Keys View[white]
+  [yellow]/[white]..............Focus filter (filters as you type)
+  [yellow]Tab[white]............Cycle focus
+  [yellow]Enter[white]..........View key details
+  [yellow]r[white]..............Reload keys
+  [yellow]e[white]..............Edit string value (read-write)
+  [yellow]d[white]..............Delete key (read-write)
+  [yellow]t[white]..............Set/remove TTL (read-write)
+  [yellow]Ctrl+L[white].........Clear filter
+
+[yellow]Monitor View[white]
+  [yellow]s[white]..............Start/stop monitoring
+  [yellow]d[white]..............Cycle refresh rate
+  [yellow]c[white]..............Clear screen
   [yellow]r[white]..............Refresh
-  [yellow]f[white]..............Filter keys
-  [yellow]/[white]..............Search
-  [yellow]?[white]..............Show/hide help
+
+[yellow]CLI View[white]
+  [yellow]Enter[white]..........Execute command
+  [yellow]Up/Down[white]........Command history
+  [yellow]Tab[white]............Switch input/output focus
+  [yellow]Ctrl+L[white].........Clear output
 
 [yellow]Global[white]
-  [yellow]Ctrl+C[white].........Quit
-  [yellow]Ctrl+R[white].........Refresh all
-  [yellow]Ctrl+F[white].........Filter mode`
+  [yellow]m[white]..............Toggle read-only / read-write
+  [yellow]Esc[white]............Back to Keys view
+  [yellow]?[white]..............Show/hide help modal
+  [yellow]Ctrl+R[white].........Refresh current view
+  [yellow]Ctrl+C[white].........Quit`
 
 	v.text.SetText(helpText)
 
